@@ -25,10 +25,16 @@ flowchart LR
     X -- "pedido.creado" --> QT[("pedidos.ticket.queue")]
     QS --> CS["StockPedidoConsumer (productos-catalogo)"]
     QT --> CT["TicketConsumer (venta-carrito)"]
+    X -- "pedido.creado (exchange a exchange)" --> XT{{"pedidos.notificaciones (topic)"}}
+    XT -- "patrón pedido.#" --> QN[("pedidos.notificacion.queue")]
+    QN --> CN["NotificacionConsumer (venta-carrito)"]
+    QN -. "NACK / TTL / cola llena" .-> D
     QS -. "NACK / TTL / cola llena" .-> D{{"pedidos.dlx (direct)"}}
     QT -. "NACK / TTL / cola llena" .-> D
     D -- "pedidos.stock.dead" --> DS[("pedidos.stock.dlq")]
     D -- "pedidos.ticket.dead" --> DT[("pedidos.ticket.dlq")]
+    D -- "pedidos.notificacion.dead" --> DN[("pedidos.notificacion.dlq")]
+    DN --> A3["DlqAuditoriaConsumer (log)"]
     DS --> A1["DlqAuditoriaConsumer (log)"]
     DT --> A2["DlqAuditoriaConsumer (log)"]
 ```
@@ -39,8 +45,10 @@ flowchart LR
 |---|---|---|---|---|---|
 | `pedidos.exchange` | direct | `pedido.creado` | `pedidos.stock.queue` | `StockPedidoConsumer` (catálogo) | `pedidos.dlx` → `pedidos.stock.dlq` |
 | `pedidos.exchange` | direct | `pedido.creado` | `pedidos.ticket.queue` | `TicketConsumer` (carrito) | `pedidos.dlx` → `pedidos.ticket.dlq` |
+| `pedidos.notificaciones` | **topic** (enlazado a `pedidos.exchange` con `pedido.creado`) | `pedido.#` | `pedidos.notificacion.queue` | `NotificacionConsumer` (carrito): avisa al cliente | `pedidos.dlx` → `pedidos.notificacion.dlq` |
 | `pedidos.dlx` | direct | `pedidos.stock.dead` | `pedidos.stock.dlq` | `DlqAuditoriaConsumer` (catálogo) | — |
 | `pedidos.dlx` | direct | `pedidos.ticket.dead` | `pedidos.ticket.dlq` | `DlqAuditoriaConsumer` (carrito) | — |
+| `pedidos.dlx` | direct | `pedidos.notificacion.dead` | `pedidos.notificacion.dlq` | `DlqAuditoriaConsumer` (carrito) | — |
 
 **Políticas de retención** (argumentos de las colas):
 
@@ -199,7 +207,7 @@ Solo para pruebas locales del administrador sin token: `SEGURIDAD_JWT_HABILITADO
 
 ## 6. Cómo ejecutar
 
-1. **Levantar la infraestructura** desde la raíz del repositorio: `docker compose up -d` levanta el clúster RabbitMQ (3 nodos), Kafka (Zookeeper + 3 brokers + creación de tópicos), Kafka-UI (http://localhost:8090) y MySQL. Las bases `catalogo_db` y `carrito_db` se crean solas.
+1. **Levantar la infraestructura** desde la raíz del repositorio: `docker compose up -d` levanta el clúster RabbitMQ (3 nodos), Kafka (Zookeeper de 3 nodos + 3 brokers + creación de tópicos), Kafka-UI (http://localhost:8090) y MySQL. Las bases `catalogo_db` y `carrito_db` se crean solas.
 2. **Compilar y correr los tests** de los cuatro microservicios, desde esta carpeta:
    ```bash
    mvn clean test

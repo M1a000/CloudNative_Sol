@@ -12,7 +12,7 @@ El detalle del backend (topología de RabbitMQ, ACK/NACK, tópicos y consumer gr
 | Carpeta | Contenido |
 |---|---|
 | `back-app/` | 4 microservicios Spring Boot: `productos-catalogo` (8081), `venta-carrito` (8082), `rabbitmq-admin` (8083), `kafka-admin` (8084) |
-| `docker/` | Clúster RabbitMQ (3 nodos), Kafka (Zookeeper + 3 brokers) y Kafka-UI; los usan tanto el entorno local como la EC2 |
+| `docker/` | Clúster RabbitMQ (3 nodos), Kafka (Zookeeper de 3 nodos + 3 brokers) y Kafka-UI; los usan tanto el entorno local como la EC2 |
 | `front-app/` | Frontend Angular (4200) |
 | `infraestructura/` | Terraform y scripts de despliegue en la EC2 |
 
@@ -73,7 +73,7 @@ Anotar la IP (aparece como `IP` en los pasos siguientes) y la URL del API Gatewa
 
 ### 3. Esperar el despliegue (8 a 10 minutos)
 
-La instancia (`t3.large`, 8 GB) instala Docker, clona el repositorio, compila los 4 microservicios y los levanta junto al clúster RabbitMQ (3 nodos), Kafka (Zookeeper + 3 brokers + Kafka-UI) y MySQL, usando `infraestructura/docker-compose.yml`. Está listo cuando estas direcciones responden en el navegador:
+La instancia (`t3.large`, 8 GB) instala Docker, clona el repositorio, compila los 4 microservicios y los levanta junto al clúster RabbitMQ (3 nodos), Kafka (Zookeeper de 3 nodos + 3 brokers + Kafka-UI) y MySQL, usando `infraestructura/docker-compose.yml`. Está listo cuando estas direcciones responden en el navegador:
 
 | Dirección | Debe mostrar |
 |---|---|
@@ -84,7 +84,7 @@ La instancia (`t3.large`, 8 GB) instala Docker, clona el repositorio, compila lo
 | `http://IP:15672` | Dashboard de RabbitMQ (usuario `admin`, clave `admin123`), con los 3 nodos en *Overview* |
 | `http://IP:8090` | Kafka-UI: 3 brokers y los tópicos `pedidos360.ventas.confirmadas` y `pedidos360.inventario.actualizado` (más sus `.DLT`) |
 
-En el dashboard, pestaña **Queues and Streams**, deben aparecer `pedidos.stock.queue`, `pedidos.ticket.queue`, `pedidos.stock.dlq` y `pedidos.ticket.dlq`.
+En el dashboard, pestaña **Queues and Streams**, deben aparecer las 3 colas con su DLQ: `pedidos.stock.queue`, `pedidos.ticket.queue`, `pedidos.notificacion.queue` y `pedidos.stock.dlq`, `pedidos.ticket.dlq`, `pedidos.notificacion.dlq`. En **Exchanges**: `pedidos.exchange` y `pedidos.dlx` (direct) y `pedidos.notificaciones` (topic).
 
 ### 4. Frontend
 
@@ -344,7 +344,7 @@ Desde la raíz del repositorio:
 
 ```bash
 docker compose up -d
-docker compose ps -a     # 3 nodos RabbitMQ, Zookeeper, 3 brokers Kafka, Kafka-UI y MySQL en "Up";
+docker compose ps -a     # 3 nodos RabbitMQ, 3 nodos Zookeeper, 3 brokers Kafka, Kafka-UI y MySQL en "Up";
                          # kafka-init en "Exited (0)" porque solo crea los tópicos
 ```
 
@@ -421,7 +421,7 @@ cd /opt/pedidos360 && sudo git pull && sudo bash infraestructura/desplegar.sh
 |---|---|
 | `terraform apply` dice que las credenciales no son válidas o expiraron | Reiniciar el laboratorio, copiar las credenciales nuevas y repetir `source credenciales.sh` |
 | `terraform apply` falla con `InvalidKeyPair.NotFound` | El key pair no existe en la cuenta: usar `-var "key_name=vockey"` |
-| Las direcciones de la EC2 no cargan después de 10 minutos | Entrar por SSH y ejecutar `sudo cat /var/log/arranque.log` (al final debe decir `ARRANQUE COMPLETO`) y `docker ps` (con `docker ps -a` deben verse 14 contenedores: 13 en *Up* y `kafka-init` en *Exited (0)*, porque solo crea los tópicos) |
+| Las direcciones de la EC2 no cargan después de 10 minutos | Entrar por SSH y ejecutar `sudo cat /var/log/arranque.log` (al final debe decir `ARRANQUE COMPLETO`) y `docker ps` (con `docker ps -a` deben verse 16 contenedores: 15 en *Up* y `kafka-init` en *Exited (0)*, porque solo crea los tópicos) |
 | Dejó de cargar después de cambiar de red | La IP propia cambió: repetir `terraform apply` |
 | Un microservicio se reinicia en la EC2 | `docker logs productos-catalogo` (o el que corresponda) muestra el error. Si dice `OOMKilled` (`docker inspect`), revisar la memoria con `free -h` |
 | El frontend muestra errores de CORS | La URL del frontend debe ser `http://localhost:4200` |
