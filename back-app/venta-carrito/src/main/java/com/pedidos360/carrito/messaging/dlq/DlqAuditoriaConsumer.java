@@ -32,6 +32,18 @@ public class DlqAuditoriaConsumer {
             queues = "${pedidos360.rabbitmq.colas.ticket.dlq}",
             autoStartup = "${pedidos360.rabbitmq.dlq.auditor-activo:true}")
     public void auditar(Message mensaje, Channel canal) throws IOException {
+        registrarYConfirmar(mensaje, canal);
+    }
+
+    /** DLQ del tercer caso de uso (notificaciones, exchange topic). */
+    @RabbitListener(id = "dlq-notificacion-auditor",
+            queues = "${pedidos360.rabbitmq.notificaciones.cola.dlq}",
+            autoStartup = "${pedidos360.rabbitmq.dlq.auditor-activo:true}")
+    public void auditarNotificacion(Message mensaje, Channel canal) throws IOException {
+        registrarYConfirmar(mensaje, canal);
+    }
+
+    private void registrarYConfirmar(Message mensaje, Channel canal) throws IOException {
         MessageProperties propiedades = mensaje.getMessageProperties();
         try {
             String colaOrigen = "desconocida";

@@ -115,6 +115,13 @@ pedidos360:
         nombre: pedidos.ticket.queue
         dlq: pedidos.ticket.dlq
         dlq-routing-key: pedidos.ticket.dead
+    notificaciones:                      # caso de uso 3: avisar al cliente (RabbitMQNotificacionesConfig)
+      exchange: pedidos.notificaciones   # topic: recibe "pedido.creado" desde pedidos.exchange
+      patron-binding: "pedido.#"         # comodin: cualquier evento de pedido
+      cola:
+        nombre: pedidos.notificacion.queue
+        dlq: pedidos.notificacion.dlq
+        dlq-routing-key: pedidos.notificacion.dead
     retencion:
       ttl-mensaje-ms: 60000              # un pedido no consumido en 60 s se va a la DLQ (motivo "expired")
       max-mensajes: 1000                 # si la cola supera 1000 mensajes, los mas antiguos van a la DLQ
