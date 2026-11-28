@@ -38,14 +38,14 @@ flowchart LR
     UI -.-> T2
 ```
 
-Clúster local: **3 brokers + Zookeeper**, por eso los tópicos usan factor de replicación 3. RabbitMQ también corre como **clúster de 3 nodos**, y los microservicios reciben la lista de los 3 (`spring.rabbitmq.addresses`).
+Clúster local: **3 brokers + ensemble Zookeeper de 3 nodos** (quórum 2), por eso los tópicos usan factor de replicación 3. RabbitMQ también corre como **clúster de 3 nodos**, y los microservicios reciben la lista de los 3 (`spring.rabbitmq.addresses`).
 
 ### Infraestructura (Docker Compose)
 
 | Archivo | Levanta | Acceso |
 |---|---|---|
 | [docker/rabbitmq-cluster.yml](../../docker/rabbitmq-cluster.yml) | Clúster RabbitMQ: `rabbitmq1`, `rabbitmq2`, `rabbitmq3` (peer discovery `classic_config`, cookie compartida, `pause_minority`) | AMQP 5672/5673/5674 · UI http://localhost:15672 |
-| [docker/kafka.yml](../../docker/kafka.yml) | Zookeeper + `kafka1`, `kafka2`, `kafka3` + `kafka-init`, que ejecuta [crear-topicos.sh](../../docker/kafka/crear-topicos.sh) | localhost:9092/9093/9094 |
+| [docker/kafka.yml](../../docker/kafka.yml) | Zookeeper `zookeeper1..3` (ensemble) + `kafka1`, `kafka2`, `kafka3` + `kafka-init`, que ejecuta [crear-topicos.sh](../../docker/kafka/crear-topicos.sh) | localhost:9092/9093/9094 |
 | [docker/kafka-ui.yml](../../docker/kafka-ui.yml) | Kafka-UI con métricas JMX de los brokers (incluye `kafka.yml`) | http://localhost:8090 |
 | [docker-compose.yml](../../docker-compose.yml) | Todo lo anterior + MySQL | `docker compose up -d` |
 
@@ -212,7 +212,7 @@ Pruebas unitarias del frontend (Vitest, `npx ng test --watch=false`): **12 archi
 | Componente | Contenedores | Acceso |
 |---|---|---|
 | Clúster RabbitMQ | `rabbitmq1..3` | `:15672` |
-| Kafka | `zookeeper`, `kafka1..3`, `kafka-init` (crea los tópicos y termina con código 0) | red interna `kafkaN:29092` |
+| Kafka | `zookeeper1..3`, `kafka1..3`, `kafka-init` (crea los tópicos y termina con código 0) | red interna `kafkaN:29092` |
 | Kafka-UI | `kafka-ui` | `:8090` |
 | Base de datos | `mysql-server` | red interna |
 | Microservicios | `productos-catalogo`, `venta-carrito`, `rabbitmq-admin`, `kafka-admin` | `:8081` a `:8084` |

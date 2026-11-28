@@ -1,8 +1,16 @@
 # =============================================================================
-# Arquitectura Kafka: 1 Zookeeper + 3 brokers (desarrollo local)
+# Arquitectura Kafka: ensemble Zookeeper de 3 nodos + 3 brokers
 #
 #   docker compose -f docker/kafka.yml up -d      (solo Kafka)
 #   docker compose up -d                          (todo, desde la raíz)
+#
+# Zookeeper corre como ENSEMBLE de 3 nodos (zookeeper1..3): con quórum de 2 tolera la caída
+# de 1 nodo sin perder la coordinación del clúster (elección de controller, metadatos).
+#
+#   Nodo         cliente (PC)       quórum / elección
+#   zookeeper1   localhost:2181     zookeeper1:2888 / 3888
+#   zookeeper2   localhost:2182     zookeeper2:2888 / 3888
+#   zookeeper3   localhost:2183     zookeeper3:2888 / 3888
 #
 # Cada broker tiene dos listeners:
 #   INTERNO  kafkaN:29092     -> tráfico entre brokers y contenedores (Kafka-UI, kafka-init)
@@ -22,7 +30,11 @@ x-kafka-broker: &kafka-broker
   image: confluentinc/cp-kafka:7.6.1
   restart: unless-stopped
   depends_on:
-    zookeeper:
+    zookeeper1:
+      condition: service_healthy
+    zookeeper2:
+      condition: service_healthy
+    zookeeper3:
       condition: service_healthy
   healthcheck:
     test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:29092 > /dev/null 2>&1"]
@@ -31,8 +43,29 @@ x-kafka-broker: &kafka-broker
     retries: 15
     start_period: 20s
 
+x-zookeeper-nodo: &zookeeper-nodo
+  image: confluentinc/cp-zookeeper:7.6.1
+  restart: unless-stopped
+  # Sano solo cuando el nodo forma parte del quórum (Mode: leader o follower), no con solo arrancar
+  healthcheck:
+    test: ["CMD-SHELL", "echo srvr | nc -w 2 localhost 2181 | grep -E 'Mode: (leader|follower)'"]
+    interval: 10s
+    timeout: 5s
+    retries: 18
+    start_period: 15s
+
+x-zookeeper-entorno-comun: &zookeeper-entorno-comun
+  ZOOKEEPER_CLIENT_PORT: 2181
+  ZOOKEEPER_TICK_TIME: 2000
+  ZOOKEEPER_INIT_LIMIT: 10
+  ZOOKEEPER_SYNC_LIMIT: 5
+  # Los 3 miembros del ensemble: puerto 2888 = réplica del líder, 3888 = elección de líder
+  ZOOKEEPER_SERVERS: "zookeeper1:2888:3888;zookeeper2:2888:3888;zookeeper3:2888:3888"
+  KAFKA_OPTS: "-Dzookeeper.4lw.commands.whitelist=ruok,srvr,stat"
+  KAFKA_HEAP_OPTS: "-Xms64m -Xmx192m"
+
 x-kafka-entorno-comun: &kafka-entorno-comun
-  KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+  KAFKA_ZOOKEEPER_CONNECT: zookeeper1:2181,zookeeper2:2181,zookeeper3:2181
   KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNO:PLAINTEXT,EXTERNO:PLAINTEXT
   KAFKA_INTER_BROKER_LISTENER_NAME: INTERNO
   # Tópicos internos (__consumer_offsets, transacciones) replicados en los 3 brokers
@@ -52,26 +85,44 @@ x-kafka-entorno-comun: &kafka-entorno-comun
   KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
 
 services:
-  zookeeper:
-    image: confluentinc/cp-zookeeper:7.6.1
-    hostname: zookeeper
-    container_name: zookeeper
-    restart: unless-stopped
+  zookeeper1:
+    <<: *zookeeper-nodo
+    hostname: zookeeper1
+    container_name: zookeeper1
     ports:
       - "2181:2181"
     environment:
-      ZOOKEEPER_CLIENT_PORT: 2181
-      ZOOKEEPER_TICK_TIME: 2000
-      KAFKA_OPTS: "-Dzookeeper.4lw.commands.whitelist=ruok,srvr,stat"
-      KAFKA_HEAP_OPTS: "-Xms128m -Xmx256m"
+      <<: *zookeeper-entorno-comun
+      ZOOKEEPER_SERVER_ID: 1
     volumes:
       - zookeeper_data:/var/lib/zookeeper/data
       - zookeeper_log:/var/lib/zookeeper/log
-    healthcheck:
-      test: ["CMD-SHELL", "echo ruok | nc -w 2 localhost 2181 | grep imok"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
+
+  zookeeper2:
+    <<: *zookeeper-nodo
+    hostname: zookeeper2
+    container_name: zookeeper2
+    ports:
+      - "2182:2181"
+    environment:
+      <<: *zookeeper-entorno-comun
+      ZOOKEEPER_SERVER_ID: 2
+    volumes:
+      - zookeeper2_data:/var/lib/zookeeper/data
+      - zookeeper2_log:/var/lib/zookeeper/log
+
+  zookeeper3:
+    <<: *zookeeper-nodo
+    hostname: zookeeper3
+    container_name: zookeeper3
+    ports:
+      - "2183:2181"
+    environment:
+      <<: *zookeeper-entorno-comun
+      ZOOKEEPER_SERVER_ID: 3
+    volumes:
+      - zookeeper3_data:/var/lib/zookeeper/data
+      - zookeeper3_log:/var/lib/zookeeper/log
 
   kafka1:
     <<: *kafka-broker
@@ -138,8 +189,14 @@ services:
     entrypoint: ["bash", "/scripts/crear-topicos.sh"]
 
 volumes:
+  # zookeeper1 conserva los volúmenes del antiguo nodo único: así el ensemble mantiene el
+  # cluster id que ya tienen guardado los brokers (si no, Kafka no arrancaría).
   zookeeper_data:
   zookeeper_log:
+  zookeeper2_data:
+  zookeeper2_log:
+  zookeeper3_data:
+  zookeeper3_log:
   kafka1_data:
   kafka2_data:
   kafka3_data:

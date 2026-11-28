@@ -22,7 +22,7 @@ variable "key_name" {
   default     = "pedidos360"
 }
 variable "instance_type" {
-  description = "Tipo de instancia. EP3: t3.large (2 vCPU, 8 GB) para el clúster RabbitMQ (3 nodos), Kafka (Zookeeper + 3 brokers), Kafka-UI, MySQL y 4 microservicios. t3.medium (4 GB) ya no alcanza"
+  description = "Tipo de instancia. EP3: t3.large (2 vCPU, 8 GB) para el clúster RabbitMQ (3 nodos), Kafka (Zookeeper de 3 nodos + 3 brokers), Kafka-UI, MySQL y 4 microservicios. t3.medium (4 GB) ya no alcanza"
   type        = string
   default     = "t3.large"
 }

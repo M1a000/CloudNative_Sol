@@ -4,7 +4,7 @@
 #
 # Reutiliza la MISMA infraestructura de mensajería que el entorno local (carpeta docker/):
 #   - Clúster RabbitMQ de 3 nodos       docker/rabbitmq-cluster.yml   :15672 (admin / admin123)
-#   - Kafka: Zookeeper + 3 brokers      docker/kafka.yml              (solo red interna)
+#   - Kafka: 3 Zookeeper + 3 brokers    docker/kafka.yml              (solo red interna)
 #     + kafka-init (crea los tópicos con particiones, réplicas, retención y cleanup policy)
 #   - Kafka-UI                          docker/kafka-ui.yml           :8090
 # y agrega MySQL y los 4 microservicios:

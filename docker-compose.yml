@@ -3,7 +3,7 @@
 #
 #   Servicio                       Archivo                       Acceso
 #   Clúster RabbitMQ (3 nodos)     docker/rabbitmq-cluster.yml   http://localhost:15672  (admin / admin123)
-#   Kafka (Zookeeper + 3 brokers)  docker/kafka.yml              localhost:9092,9093,9094
+#   Kafka (3 Zookeeper + 3 brokers) docker/kafka.yml             localhost:9092,9093,9094
 #   Kafka-UI                       docker/kafka-ui.yml           http://localhost:8090
 #   MySQL                          (este archivo)                localhost:3306          (root / root)
 #
