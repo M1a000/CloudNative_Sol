@@ -101,7 +101,7 @@ sudo docker compose ps
 
 🎙️ "La primera validación la hace el propio API Manager: un authorizer JWT configurado con el emisor de mi tenant de Entra ID y la audiencia de mi aplicación. Si el token no es válido, el gateway responde 401 y la petición ni siquiera llega a la EC2. Solo el preflight de CORS y los endpoints de salud son públicos. Detrás, cada microservicio vuelve a validar el token con Spring Security: es defensa en profundidad."
 
-> 💡 Para probar que el 401 viene del gateway: su respuesta es `{"message":"Unauthorized"}` con cabecera `www-authenticate: Bearer error="invalid_token"`; la de Spring Security no trae ese cuerpo.
+> 💡 Para probar que el 401 viene del gateway: su respuesta es `{"message":"Unauthorized"}` con cabecera `www-authenticate: Bearer`; la de Spring Security no trae ese cuerpo.
 
 *(Ojo Postman: sin espacios al final de la URL, o da 401 aunque el token sea válido.)*
 
@@ -167,7 +167,7 @@ Luego en la terminal SSH: `sudo docker logs productos-catalogo 2>&1 | tail -5`.
 2. Kafka-UI → `pedidos360.ventas.confirmadas` → *Messages*: el evento nuevo con su key `usuarioId`, partición y offset.
 3. Netlify → **Catálogo** (stock bajó) y **Más vendidos** (sube el producto comprado).
 
-🎙️ "En RabbitMQ se ve el pedido publicado y confirmado con ACK por los consumidores de stock y ticket. En Kafka-UI aparece el evento de venta confirmada, con el `usuarioId` como key para mantener el orden por cliente. Al descontar stock se publica también un evento de inventario. Y en el frontend el catálogo muestra el stock actualizado y la vista Más vendidos refleja la compra, calculada a partir del tópico de Kafka. Así queda demostrada la integración de frontend, API Manager, IDaaS, backend, RabbitMQ y Kafka."
+🎙️ "En RabbitMQ se ve el pedido publicado y confirmado con ACK por los consumidores de stock, ticket y notificaciones. En Kafka-UI aparece el evento de venta confirmada, con el `usuarioId` como key para mantener el orden por cliente. Al descontar stock se publica también un evento de inventario. Y en el frontend el catálogo muestra el stock actualizado y la vista Más vendidos refleja la compra, calculada a partir del tópico de Kafka. Así queda demostrada la integración de frontend, API Manager, IDaaS, backend, RabbitMQ y Kafka."
 
 ---
 
@@ -188,13 +188,14 @@ Luego en la terminal SSH: `sudo docker logs productos-catalogo 2>&1 | tail -5`.
 | 2 | **Dos tipos de exchange** (5%) | ✅ Resuelto: `pedidos.notificaciones` es **topic** (patrón `pedido.#`) | — |
 | 3 | **API Manager valida JWT** (10%) | ✅ Resuelto: `aws_apigatewayv2_authorizer` tipo JWT (issuer Entra ID v2.0, audience = client ID) en todas las rutas `ANY`; `OPTIONS` (preflight CORS) y `GET .../ping` quedan públicas | — |
 
-Queda pendiente solo la brecha 3.
+Las 3 brechas están resueltas y verificadas en AWS (compra real del 28/11: stock, ticket y notificación con ACK; venta e inventario publicados en Kafka).
 
 ---
 
 ## Checklist antes de grabar
 
 - [ ] AWS Academy: Start Lab → `credenciales.sh` → `terraform apply -var="allowed_cidr=0.0.0.0/0"` → esperar ~10 min.
+- [ ] Si el Learner Lab reutilizó la EC2 de una sesión anterior (no fue creada de cero), actualizarla por SSH: `cd /opt/pedidos360 && sudo git pull && sudo bash infraestructura/desplegar.sh`.
 - [ ] Si cambió la URL del API Gateway: recompilar el front (`npm run build`) y subir `dist/front-app/browser` a Netlify.
 - [ ] Verificar `/api/productos/ping`, `IP:15672` (3 nodos, 3 colas + 3 DLQ, exchange topic), `IP:8090` (3 brokers, 2 tópicos + DLT), `docker compose ps` (16 contenedores, 3 Zookeeper).
 - [ ] Pestañas abiertas en orden: AWS EC2 · terminal SSH · Netlify · Azure Entra ID (Overview, Users, App registration) · jwt.ms · AWS API Gateway · Postman · RabbitMQ · Kafka-UI.
