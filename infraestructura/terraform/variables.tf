@@ -38,3 +38,15 @@ variable "rama" {
   type        = string
   default     = "main"
 }
+
+variable "azure_tenant_id" {
+  description = "Tenant de Microsoft Entra ID (Azure AD) que emite los JWT. El authorizer del API Gateway acepta solo tokens de este issuer"
+  type        = string
+  default     = "a70c6bf7-a13d-4110-9625-747412057e28"
+}
+
+variable "azure_client_id" {
+  description = "Client ID de la App Registration de Pedidos360: es el audience (aud) que debe traer el JWT"
+  type        = string
+  default     = "69ceeda7-0b2f-441c-9c63-f537ab6db86f"
+}

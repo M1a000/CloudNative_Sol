@@ -77,7 +77,7 @@ sudo docker compose ps
 
 🎙️ "Este es el API Manager: un AWS API Gateway de tipo HTTP API, creado con Terraform en `api_gateway.tf`, con un stage por defecto, auto-deploy y throttling configurado."
 
-**[PANTALLA]** *Routes*: las 8 rutas (`ANY /api/productos`, `ANY /api/productos/{proxy+}`, carrito, rabbitmq, kafka) → abrir una y mostrar su *Integration* HTTP_PROXY hacia `http://IP:8081/...`.
+**[PANTALLA]** *Routes*: las rutas `ANY /api/productos` y `ANY /api/productos/{proxy+}` (y lo mismo para carrito, rabbitmq, kafka), más sus `OPTIONS` y los `GET .../ping` → abrir una y mostrar su *Integration* HTTP_PROXY hacia `http://IP:8081/...`.
 
 🎙️ "Expone los cuatro microservicios con dos rutas cada uno: la base y un `{proxy+}` que captura cualquier subruta. Cada ruta tiene una integración HTTP proxy hacia el puerto del microservicio en la EC2. Así el frontend conoce una sola URL y el gateway enruta por prefijo. Además el security group abre los puertos 8081 a 8084 solo a los rangos de IP que AWS publica para API Gateway, así que nadie puede saltarse el gateway."
 
@@ -97,7 +97,11 @@ sudo docker compose ps
 
 🎙️ "Ahora pruebo la validación. Sin token, el API Manager rechaza con 401. Con un token modificado la firma no coincide y también es 401. Con el token válido emitido por Entra ID, responde 200. La validación revisa la firma contra las claves públicas del tenant (JWKS), el emisor, la audiencia y la expiración."
 
-> ⚠️ Ver **Brecha 3** al final: hoy el 401 lo genera el microservicio (Spring Security), no el gateway. Si se agrega el *JWT authorizer* al gateway, mostrar además en la consola *Authorization* → authorizer con issuer y audience.
+**[PANTALLA]** Consola AWS → API Gateway → *Authorization* → authorizer `pedidos360-entra-id-jwt` (tipo JWT): *Identity source* `$request.header.Authorization`, *Issuer* `https://login.microsoftonline.com/<tenant>/v2.0`, *Audience* el client ID. Mostrar que las rutas `ANY` lo tienen asignado y las `OPTIONS` y `GET .../ping` no.
+
+🎙️ "La primera validación la hace el propio API Manager: un authorizer JWT configurado con el emisor de mi tenant de Entra ID y la audiencia de mi aplicación. Si el token no es válido, el gateway responde 401 y la petición ni siquiera llega a la EC2. Solo el preflight de CORS y los endpoints de salud son públicos. Detrás, cada microservicio vuelve a validar el token con Spring Security: es defensa en profundidad."
+
+> 💡 Para probar que el 401 viene del gateway: su respuesta es `{"message":"Unauthorized"}` con cabecera `www-authenticate: Bearer error="invalid_token"`; la de Spring Security no trae ese cuerpo.
 
 *(Ojo Postman: sin espacios al final de la URL, o da 401 aunque el token sea válido.)*
 
@@ -182,7 +186,7 @@ Luego en la terminal SSH: `sudo docker logs productos-catalogo 2>&1 | tail -5`.
 |---|---|---|---|
 | 1 | **Tres colas** con su DLQ (6% + 6%) | ✅ Resuelto: `pedidos.notificacion.queue` + `pedidos.notificacion.dlq` (`NotificacionConsumer` en venta-carrito) | — |
 | 2 | **Dos tipos de exchange** (5%) | ✅ Resuelto: `pedidos.notificaciones` es **topic** (patrón `pedido.#`) | — |
-| 3 | **API Manager valida JWT** (10%) | El gateway es HTTP_PROXY sin authorizer; el 401 lo da Spring Security en cada microservicio | Agregar a `api_gateway.tf` un `aws_apigatewayv2_authorizer` tipo JWT (issuer `https://login.microsoftonline.com/<tenant>/v2.0` o `sts.windows.net/<tenant>/` según la versión del token; audience `api://69ceeda7-…`) y asignarlo a las rutas. Ojo: el preflight `OPTIONS` no lleva token, así que hay que configurar `cors_configuration` en el gateway o una ruta `OPTIONS` sin autorizador. Si no se alcanza, decir explícitamente en el video que la validación se hace en cada microservicio detrás del gateway. |
+| 3 | **API Manager valida JWT** (10%) | ✅ Resuelto: `aws_apigatewayv2_authorizer` tipo JWT (issuer Entra ID v2.0, audience = client ID) en todas las rutas `ANY`; `OPTIONS` (preflight CORS) y `GET .../ping` quedan públicas | — |
 
 Queda pendiente solo la brecha 3.
 
